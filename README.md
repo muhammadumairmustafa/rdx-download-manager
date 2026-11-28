@@ -8,32 +8,6 @@ RDX is a Windows-first desktop download manager powered by an asynchronous Rust 
 
 ---
 
-⬇️ Download RDX
-
-Latest version: v0.1.0
-
-Get the latest Windows build from our GitHub Releases page.
-
-<p align="center">
-  <a href="YOUR_GITHUB_REPOSITORY/releases/latest">
-    <img src="https://img.shields.io/badge/Download-RDX%20for%20Windows-blue?style=for-the-badge&logo=windows" alt="Download RDX for Windows">
-  </a>
-</p>
-
-Installation
-
-Visit the Latest Release.
-
-Download the Windows .exe installer from the Assets section.
-
-Run the installer and follow the instructions.
-
-Launch RDX.
-
-Platform: Windows x64
-
-RDX is currently in early development. Bugs and feedback are welcome
-
 ## What RDX Is & What It Does
 
 Many downloaders promise instant acceleration or display optimistic progress before data is safely written. RDX focuses on doing the fundamentals right:
