@@ -1,0 +1,15 @@
+[package]
+name = "rdx-core"
+description = "Domain types, state machine, errors, and configuration for RDX"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+serde = { workspace = true }
+thiserror = { workspace = true }
+uuid = { workspace = true }
+chrono = { workspace = true }
+url = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }
