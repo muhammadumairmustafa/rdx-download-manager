@@ -109,7 +109,7 @@ For deeper technical details, see:
 ### Run in Development Mode
 
 ```cmd
-git clone <your-repo-url>
+git clone https://github.com/muhammadumairmustafa/rdx-download-manager
 cd RDX_Antigravity_Starter
 
 cd frontend
