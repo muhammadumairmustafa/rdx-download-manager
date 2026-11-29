@@ -6,20 +6,27 @@ interface AddDownloadDialogProps {
   open: boolean;
   defaultDir?: string;
   defaultConnections?: number;
+  initialUrl?: string;
+  initialFilename?: string;
+  handoffOrigin?: string | null;
   onClose: () => void;
-  onSubmit: (request: CreateDownloadRequest) => Promise<void>;
+  onSubmit: (request: CreateDownloadRequest, trustOrigin?: string) => Promise<void>;
 }
 
 export function AddDownloadDialog({
   open,
   defaultDir = '',
   defaultConnections = 4,
+  initialUrl = '',
+  initialFilename = '',
+  handoffOrigin = null,
   onClose,
   onSubmit,
 }: AddDownloadDialogProps) {
   const [url, setUrl] = useState('');
   const [filename, setFilename] = useState('');
   const [destinationDir, setDestinationDir] = useState('');
+  const [trustOrigin, setTrustOrigin] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [connections, setConnections] = useState(defaultConnections);
   const [speedLimitKb, setSpeedLimitKb] = useState('');
@@ -31,9 +38,10 @@ export function AddDownloadDialog({
 
   useEffect(() => {
     if (open) {
-      setUrl('');
-      setFilename('');
+      setUrl(initialUrl);
+      setFilename(initialFilename);
       setDestinationDir(defaultDir);
+      setTrustOrigin(false);
       setConnections(defaultConnections);
       setSpeedLimitKb('');
       setExpectedSha256('');
@@ -43,7 +51,7 @@ export function AddDownloadDialog({
       setError(null);
       setTimeout(() => inputRef.current?.focus(), 40);
     }
-  }, [open, defaultDir, defaultConnections]);
+  }, [open, defaultDir, defaultConnections, initialUrl, initialFilename]);
 
   useEffect(() => {
     if (!open) return;
@@ -88,15 +96,18 @@ export function AddDownloadDialog({
     setSubmitting(true);
     setError(null);
     try {
-      await onSubmit({
-        url: trimmedUrl,
-        destination_dir: destinationDir.trim() || undefined,
-        filename: filename.trim() || undefined,
-        connection_count: connections,
-        speed_limit_bytes_per_sec: speedLimitBytes,
-        expected_sha256: sha || undefined,
-        collision_policy: collisionPolicy,
-      });
+      await onSubmit(
+        {
+          url: trimmedUrl,
+          destination_dir: destinationDir.trim() || undefined,
+          filename: filename.trim() || undefined,
+          connection_count: connections,
+          speed_limit_bytes_per_sec: speedLimitBytes,
+          expected_sha256: sha || undefined,
+          collision_policy: collisionPolicy,
+        },
+        trustOrigin && handoffOrigin ? handoffOrigin : undefined
+      );
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create download');
@@ -365,6 +376,24 @@ export function AddDownloadDialog({
               </div>
             )}
           </div>
+
+          {/* Browser handoff origin trust option */}
+          {handoffOrigin && (
+            <label
+              className="flex items-center gap-2 text-[12px] cursor-pointer"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              <input
+                type="checkbox"
+                checked={trustOrigin}
+                onChange={(e) => setTrustOrigin(e.target.checked)}
+              />
+              <span>
+                Always start future downloads from{' '}
+                <code className="font-mono text-[11px]">{handoffOrigin}</code> without prompting
+              </span>
+            </label>
+          )}
 
           {/* Actions */}
           <div className="flex items-center justify-end gap-2 mt-1">

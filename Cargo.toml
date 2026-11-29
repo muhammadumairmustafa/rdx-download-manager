@@ -5,6 +5,7 @@ members = [
     "crates/rdx-engine",
     "crates/rdx-storage",
     "crates/rdx-queue",
+    "crates/rdx-browser-bridge",
     "apps/desktop/src-tauri",
 ]
 
@@ -46,14 +47,18 @@ tempfile = "3"
 bytes = "1"
 futures = "0.3"
 tokio-util = { version = "0.7", features = ["io"] }
+winreg = "0.56"
 
 # Tauri
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["tray-icon"] }
 tauri-build = { version = "2", features = [] }
 
 # Testing
 tokio-test = "0.4"
 wiremock = "0.6"
+
+[profile.dev]
+debug = 0
 
 [profile.release]
 lto = true

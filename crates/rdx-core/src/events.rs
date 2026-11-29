@@ -53,6 +53,14 @@ pub enum RdxEvent {
         total_speed_bytes_per_sec: f64,
         active_downloads: u32,
     },
+
+    /// Browser extension handoff received via native messaging.
+    BrowserHandoff {
+        url: String,
+        suggested_filename: Option<String>,
+        origin: Option<String>,
+        auto_started: bool,
+    },
 }
 
 impl RdxEvent {
@@ -66,6 +74,7 @@ impl RdxEvent {
             Self::DownloadFailed { .. } => "rdx://download-failed",
             Self::QueueChanged { .. } => "rdx://queue-changed",
             Self::GlobalSpeedUpdate { .. } => "rdx://global-speed-update",
+            Self::BrowserHandoff { .. } => "rdx://browser-handoff",
         }
     }
 }

@@ -9,6 +9,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type {
   AppConfig,
+  BrowserHandoffEvent,
   CommandResponse,
   CreateDownloadRequest,
   Download,
@@ -31,6 +32,8 @@ export interface RdxEventHandlers {
   onCompleted?: (ev: DownloadCompletedEvent) => void;
   onFailed?: (ev: DownloadFailedEvent) => void;
   onQueueChanged?: (ev: QueueChangedEvent) => void;
+  onBrowserHandoff?: (ev: BrowserHandoffEvent) => void;
+  onOpenAddDialog?: () => void;
 }
 
 class RdxApi {
@@ -139,6 +142,18 @@ class RdxApi {
       const cb = handlers.onQueueChanged;
       unlisteners.push(
         await listen<QueueChangedEvent>('rdx://queue-changed', (e) => cb(e.payload))
+      );
+    }
+    if (handlers.onBrowserHandoff) {
+      const cb = handlers.onBrowserHandoff;
+      unlisteners.push(
+        await listen<BrowserHandoffEvent>('rdx://browser-handoff', (e) => cb(e.payload))
+      );
+    }
+    if (handlers.onOpenAddDialog) {
+      const cb = handlers.onOpenAddDialog;
+      unlisteners.push(
+        await listen('rdx://open-add-dialog', () => cb())
       );
     }
 

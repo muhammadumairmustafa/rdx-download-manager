@@ -2,6 +2,7 @@ import { useState, useMemo, useCallback } from 'react';
 import { AlertCircle, RefreshCw, Search } from 'lucide-react';
 import type {
   AppConfig,
+  BrowserHandoffEvent,
   CreateDownloadRequest,
   Download,
   DownloadCategory,
@@ -21,7 +22,9 @@ interface DownloadsViewProps {
   error: string | null;
   config: AppConfig | null;
   showAddDialog: boolean;
+  pendingHandoff?: BrowserHandoffEvent | null;
   onCloseAddDialog: () => void;
+  onTrustOrigin?: (origin: string) => Promise<void>;
   onRefresh: () => Promise<void>;
   filter?: 'queued' | 'completed';
 }
@@ -47,7 +50,9 @@ export function DownloadsView({
   error,
   config,
   showAddDialog,
+  pendingHandoff = null,
   onCloseAddDialog,
+  onTrustOrigin,
   onRefresh,
   filter,
 }: DownloadsViewProps) {
@@ -97,13 +102,16 @@ export function DownloadsView({
   );
 
   const handleAddDownload = useCallback(
-    async (request: CreateDownloadRequest) => {
+    async (request: CreateDownloadRequest, trustOrigin?: string) => {
       setActionError(null);
+      if (trustOrigin && onTrustOrigin) {
+        await onTrustOrigin(trustOrigin);
+      }
       const created = await api.createDownload(request);
       setSelectedId(created.id);
       await onRefresh();
     },
-    [onRefresh]
+    [onRefresh, onTrustOrigin]
   );
 
   const runAction = useCallback(
@@ -348,6 +356,9 @@ export function DownloadsView({
         open={showAddDialog}
         defaultDir={config?.download_dir ?? ''}
         defaultConnections={config?.default_connection_count ?? 4}
+        initialUrl={pendingHandoff?.url ?? ''}
+        initialFilename={pendingHandoff?.suggested_filename ?? ''}
+        handoffOrigin={pendingHandoff?.origin ?? null}
         onClose={onCloseAddDialog}
         onSubmit={handleAddDownload}
       />

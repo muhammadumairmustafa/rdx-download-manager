@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>RDX Browser Handoff</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="header">
+      <div class="brand">
+        <span class="brand-name">RDX</span>
+        <span class="badge" id="bridge-status">Checking…</span>
+      </div>
+    </header>
+
+    <main class="main">
+      <section class="section">
+        <label class="toggle-row">
+          <span>Intercept browser downloads</span>
+          <input type="checkbox" id="intercept-toggle" />
+        </label>
+        <label class="toggle-row">
+          <span>Detect direct media files</span>
+          <input type="checkbox" id="media-toggle" />
+        </label>
+      </section>
+
+      <section class="section">
+        <div class="section-title">Send URL to RDX</div>
+        <form id="manual-form" class="manual-form">
+          <input
+            type="url"
+            id="manual-url"
+            placeholder="https://example.com/file.zip"
+            required
+          />
+          <button type="submit">Send</button>
+        </form>
+        <p class="feedback" id="feedback"></p>
+      </section>
+
+      <section class="section">
+        <div class="section-title">Direct Media on This Tab</div>
+        <div id="restricted-note" class="note hidden">
+          Streaming platforms with DRM or cipher-protected streams (such as YouTube) are not bypassed by RDX.
+        </div>
+        <ul id="media-list" class="media-list"></ul>
+        <p id="media-empty" class="empty">No direct downloadable media detected on this tab.</p>
+      </section>
+    </main>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

@@ -17,9 +17,13 @@ rdx-core = { path = "../../../crates/rdx-core" }
 rdx-engine = { path = "../../../crates/rdx-engine" }
 rdx-storage = { path = "../../../crates/rdx-storage" }
 rdx-queue = { path = "../../../crates/rdx-queue" }
+rdx-browser-bridge = { path = "../../../crates/rdx-browser-bridge" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 uuid = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+winreg = { workspace = true }

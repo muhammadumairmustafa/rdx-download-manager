@@ -11,8 +11,8 @@
       "cwd": "../../../frontend"
     },
     "beforeBuildCommand": {
-      "script": "npm run build",
-      "cwd": "../../../frontend"
+      "script": "powershell -ExecutionPolicy Bypass -File scripts/prepare-sidecar.ps1",
+      "cwd": "../../.."
     }
   },
   "app": {
@@ -24,7 +24,8 @@
         "minWidth": 680,
         "minHeight": 480,
         "resizable": true,
-        "center": true
+        "center": true,
+        "visible": false
       }
     ],
     "security": {
@@ -34,6 +35,9 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "externalBin": [
+      "binaries/rdx-browser-bridge"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -43,6 +47,9 @@
     "windows": {
       "wix": {
         "language": "en-US"
+      },
+      "nsis": {
+        "installerHooks": "installer-hooks.nsh"
       }
     }
   }

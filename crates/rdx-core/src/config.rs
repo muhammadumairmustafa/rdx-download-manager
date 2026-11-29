@@ -21,6 +21,25 @@ pub struct AppConfig {
     pub theme: ThemePreference,
     /// Whether to show desktop notifications.
     pub notifications_enabled: bool,
+    /// Origins (e.g. "https://releases.ubuntu.com") allowed to start browser handoffs without a confirmation prompt.
+    #[serde(default)]
+    pub trusted_origins: Vec<String>,
+    /// Whether browser handoffs from trusted_origins auto-start without showing the confirmation dialog.
+    #[serde(default = "default_true")]
+    pub auto_start_trusted_handoffs: bool,
+    /// Whether RDX registers itself to launch automatically on Windows login.
+    #[serde(default = "default_true")]
+    pub launch_at_startup: bool,
+    /// When launched at startup, start minimized in the system tray.
+    #[serde(default = "default_true")]
+    pub start_minimized: bool,
+    /// Clicking window close hides RDX to the system tray instead of quitting.
+    #[serde(default = "default_true")]
+    pub minimize_to_tray_on_close: bool,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 /// Theme preference.
@@ -43,6 +62,11 @@ impl Default for AppConfig {
             clipboard_monitoring: false,
             theme: ThemePreference::System,
             notifications_enabled: true,
+            trusted_origins: Vec::new(),
+            auto_start_trusted_handoffs: true,
+            launch_at_startup: true,
+            start_minimized: true,
+            minimize_to_tray_on_close: true,
         }
     }
 }

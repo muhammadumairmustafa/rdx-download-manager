@@ -104,6 +104,11 @@ export interface AppConfig {
   clipboard_monitoring: boolean;
   theme: ThemePreference;
   notifications_enabled: boolean;
+  trusted_origins: string[];
+  auto_start_trusted_handoffs: boolean;
+  launch_at_startup: boolean;
+  start_minimized: boolean;
+  minimize_to_tray_on_close: boolean;
 }
 
 export interface CommandResponse<T> {
@@ -151,6 +156,14 @@ export interface QueueChangedEvent {
   active_count: number;
   queued_count: number;
   completed_count: number;
+}
+
+export interface BrowserHandoffEvent {
+  type: 'browser_handoff';
+  url: string;
+  suggested_filename: string | null;
+  origin: string | null;
+  auto_started: boolean;
 }
 
 export type NavigationView = 'downloads' | 'queue' | 'completed' | 'settings';

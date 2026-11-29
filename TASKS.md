@@ -49,10 +49,10 @@
 - [x] Empty/error/loading states (`EmptyState.tsx`, loading skeletons, error banner, non-Tauri preview banner)
 
 ## Phase 5 — Integrations and release
-- [ ] Browser native messaging design review
-- [ ] Browser extension
+- [x] Browser native messaging design review (`crates/rdx-browser-bridge` — 64 KB frame bound, HTTP/HTTPS only, filename sanitization, per-session localhost token IPC, no shell/arbitrary paths)
+- [x] Browser extension (`browser-extension/` Chromium MV3 + pinned manifest key `hnmhnfbllklmjfoejaheocgbfjmfpfha` + automatic desktop Native Messaging registration + `scripts/install-native-host.ps1`)
 - [ ] Clipboard monitoring opt-in
-- [ ] Windows packaging (MSI/NSIS)
+- [x] Windows packaging (`target/release/rdx-desktop.exe`, `RDX_0.1.0_x64-setup.exe` NSIS installer with `rdx-browser-bridge.exe` sidecar, startup minimized to tray, and minimize-to-tray on close)
 - [ ] Clean install/uninstall test
 - [ ] Dependency/license review
 - [ ] Benchmark report
@@ -64,4 +64,6 @@
 |---|---|---|---|
 | 2026-11-28 | Frontend scaffold, UI, unit tests, production bundle | `npx tsc --noEmit && npm test && npm run build` | Passed (6/6 tests, `frontend/dist` built) |
 | 2026-11-29 | Rust toolchain + MSVC 14.44 + Windows 11 SDK verified | `cargo fmt --all && cargo clippy --workspace --all-targets -- -D warnings` | Passed (0 errors, 0 warnings) |
-| 2026-11-29 | Rust unit, storage, queue, and adversarial HTTP integration tests | `cargo test --workspace` | Passed (12 `rdx-core` + 24 `rdx-engine` + 6 `engine_integration` + 1 `rdx-queue` + 1 `rdx-storage` = 44/44 passed) |
+| 2026-11-29 | Rust unit, storage, queue, and adversarial HTTP integration tests | `cargo test --workspace` | Passed (44/44 passed) |
+| 2026-11-29 | Browser native messaging host + Chromium MV3 extension + UI handoff | `cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace` & frontend checks | Passed (48/48 Rust tests + 6/6 frontend tests) |
+| 2026-11-29 | System tray, minimize-to-tray on close, `--minimized` startup, pinned extension ID auto-registration, NSIS sidecar installer | `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `npx tsc --noEmit && npm test && npm run build`, `npx -y @tauri-apps/cli@2 build --bundles nsis` | Passed (48/48 Rust, 6/6 frontend, `RDX_0.1.0_x64-setup.exe` 4.96 MiB) |

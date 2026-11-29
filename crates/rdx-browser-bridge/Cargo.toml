@@ -1,0 +1,20 @@
+[package]
+name = "rdx-browser-bridge"
+description = "Chrome/Edge Native Messaging host for secure RDX browser handoff"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "rdx-browser-bridge"
+path = "src/main.rs"
+
+[dependencies]
+rdx-core = { path = "../rdx-core" }
+rdx-engine = { path = "../rdx-engine" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+url = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

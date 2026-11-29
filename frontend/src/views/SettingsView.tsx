@@ -19,8 +19,14 @@ export function SettingsView({ config: initialConfig, onConfigUpdated }: Setting
       clipboard_monitoring: false,
       theme: 'system',
       notifications_enabled: true,
+      trusted_origins: [],
+      auto_start_trusted_handoffs: true,
+      launch_at_startup: true,
+      start_minimized: true,
+      minimize_to_tray_on_close: true,
     }
   );
+  const [newOrigin, setNewOrigin] = useState('');
 
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -243,6 +249,146 @@ export function SettingsView({ config: initialConfig, onConfigUpdated }: Setting
               <option value="light">Light</option>
               <option value="dark">Dark</option>
             </select>
+          </SettingGroup>
+
+          {/* Startup & System Tray */}
+          <SettingGroup
+            label="Startup & System Tray"
+            description="Control Windows startup behavior and keeping RDX running in the tray for browser extension handoffs."
+          >
+            <div className="flex flex-col gap-2">
+              <label className="flex items-center gap-2 text-[12px] cursor-pointer" style={{ color: 'var(--text-primary)' }}>
+                <input
+                  type="checkbox"
+                  checked={config.launch_at_startup}
+                  onChange={(e) =>
+                    setConfig({
+                      ...config,
+                      launch_at_startup: e.target.checked,
+                    })
+                  }
+                />
+                Launch RDX automatically when Windows starts
+              </label>
+              <label className="flex items-center gap-2 text-[12px] cursor-pointer" style={{ color: 'var(--text-primary)' }}>
+                <input
+                  type="checkbox"
+                  checked={config.start_minimized}
+                  onChange={(e) =>
+                    setConfig({
+                      ...config,
+                      start_minimized: e.target.checked,
+                    })
+                  }
+                />
+                Start minimized in the system tray when launched at startup
+              </label>
+              <label className="flex items-center gap-2 text-[12px] cursor-pointer" style={{ color: 'var(--text-primary)' }}>
+                <input
+                  type="checkbox"
+                  checked={config.minimize_to_tray_on_close}
+                  onChange={(e) =>
+                    setConfig({
+                      ...config,
+                      minimize_to_tray_on_close: e.target.checked,
+                    })
+                  }
+                />
+                Minimize to system tray when clicking the window close button (X)
+              </label>
+            </div>
+          </SettingGroup>
+
+          {/* Browser Handoff Trusted Origins */}
+          <SettingGroup
+            label="Browser Handoff — Trusted Origins"
+            description="Origins allowed to start downloads captured by the browser extension without showing the confirmation dialog."
+          >
+            <label className="flex items-center gap-2 text-[12px] mb-2 cursor-pointer" style={{ color: 'var(--text-primary)' }}>
+              <input
+                type="checkbox"
+                checked={config.auto_start_trusted_handoffs}
+                onChange={(e) =>
+                  setConfig({ ...config, auto_start_trusted_handoffs: e.target.checked })
+                }
+              />
+              <span>Auto-start handoffs from trusted origins</span>
+            </label>
+
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={newOrigin}
+                onChange={(e) => setNewOrigin(e.target.value)}
+                placeholder="https://releases.ubuntu.com"
+                className="flex-1 px-3 py-1.5 rounded-[var(--radius-md)] text-[12px] font-mono outline-none"
+                style={{
+                  background: 'var(--bg-sunken)',
+                  border: '1px solid var(--border)',
+                  color: 'var(--text-primary)',
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const trimmed = newOrigin.trim();
+                  if (!trimmed) return;
+                  try {
+                    const u = new URL(trimmed);
+                    if (u.protocol !== 'http:' && u.protocol !== 'https:') return;
+                    const origin = u.origin;
+                    if (!config.trusted_origins.includes(origin)) {
+                      setConfig({
+                        ...config,
+                        trusted_origins: [...config.trusted_origins, origin],
+                      });
+                    }
+                    setNewOrigin('');
+                  } catch {
+                    // ignore invalid origin input
+                  }
+                }}
+                className="px-3 py-1.5 rounded-[var(--radius-md)] text-[12px] font-medium cursor-pointer"
+                style={{
+                  background: 'var(--bg-sunken)',
+                  border: '1px solid var(--border)',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                Add
+              </button>
+            </div>
+
+            {config.trusted_origins.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 mt-2">
+                {config.trusted_origins.map((orig) => (
+                  <span
+                    key={orig}
+                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[var(--radius-sm)] text-[11px] font-mono"
+                    style={{
+                      background: 'var(--bg-sunken)',
+                      border: '1px solid var(--border)',
+                      color: 'var(--text-secondary)',
+                    }}
+                  >
+                    {orig}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setConfig({
+                          ...config,
+                          trusted_origins: config.trusted_origins.filter((o) => o !== orig),
+                        })
+                      }
+                      className="cursor-pointer font-sans"
+                      aria-label={`Remove ${orig}`}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
           </SettingGroup>
 
           {/* Save button */}

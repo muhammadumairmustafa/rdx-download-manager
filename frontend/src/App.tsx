@@ -1,5 +1,11 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import type { AppConfig, Download, NavigationView, ProgressSnapshot } from './types';
+import type {
+  AppConfig,
+  BrowserHandoffEvent,
+  Download,
+  NavigationView,
+  ProgressSnapshot,
+} from './types';
 import { Sidebar } from './components/Sidebar';
 import { TitleBar } from './components/TitleBar';
 import { StatusBar } from './components/StatusBar';
@@ -10,6 +16,7 @@ import { api, isTauriRuntime } from './api';
 export default function App() {
   const [activeView, setActiveView] = useState<NavigationView>('downloads');
   const [showAddDialog, setShowAddDialog] = useState(false);
+  const [pendingHandoff, setPendingHandoff] = useState<BrowserHandoffEvent | null>(null);
   const [downloads, setDownloads] = useState<Download[]>([]);
   const [progressMap, setProgressMap] = useState<Record<string, ProgressSnapshot>>({});
   const [config, setConfig] = useState<AppConfig | null>(null);
@@ -94,6 +101,20 @@ export default function App() {
         onQueueChanged: () => {
           void refreshDownloads();
         },
+        onBrowserHandoff: (ev) => {
+          if (ev.auto_started) {
+            void refreshDownloads();
+          } else {
+            setPendingHandoff(ev);
+            setActiveView('downloads');
+            setShowAddDialog(true);
+          }
+        },
+        onOpenAddDialog: () => {
+          setPendingHandoff(null);
+          setActiveView('downloads');
+          setShowAddDialog(true);
+        },
       })
       .then((unsub) => {
         if (active) {
@@ -158,11 +179,25 @@ export default function App() {
     return { activeCount, totalSpeed, queuedCount };
   }, [downloads, progressMap]);
 
+  const handleTrustOrigin = useCallback(
+    async (origin: string) => {
+      if (!config) return;
+      if (config.trusted_origins.includes(origin)) return;
+      const updated = await api.updateSettings({
+        ...config,
+        trusted_origins: [...config.trusted_origins, origin],
+      });
+      setConfig(updated);
+    },
+    [config]
+  );
+
   return (
     <div className="flex flex-col h-screen w-screen overflow-hidden bg-[var(--bg)]">
       <TitleBar
         onAddDownload={() => {
           if (activeView === 'settings') setActiveView('downloads');
+          setPendingHandoff(null);
           setShowAddDialog(true);
         }}
       />
@@ -185,7 +220,12 @@ export default function App() {
               error={error}
               config={config}
               showAddDialog={showAddDialog}
-              onCloseAddDialog={() => setShowAddDialog(false)}
+              pendingHandoff={pendingHandoff}
+              onCloseAddDialog={() => {
+                setShowAddDialog(false);
+                setPendingHandoff(null);
+              }}
+              onTrustOrigin={handleTrustOrigin}
               onRefresh={refreshDownloads}
               filter={
                 activeView === 'queue'

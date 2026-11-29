@@ -23,6 +23,13 @@ jobs:
       - name: Format check
         run: cargo fmt --all -- --check
 
+      - name: Prepare browser bridge sidecar placeholder for Tauri build script
+        shell: pwsh
+        run: |
+          cargo build -p rdx-browser-bridge
+          New-Item -ItemType Directory -Force -Path apps/desktop/src-tauri/binaries | Out-Null
+          Copy-Item target/debug/rdx-browser-bridge.exe apps/desktop/src-tauri/binaries/rdx-browser-bridge-x86_64-pc-windows-msvc.exe -Force
+
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
 
@@ -70,9 +77,9 @@ jobs:
         working-directory: frontend
         run: npm ci
 
-      - name: Build frontend
-        working-directory: frontend
-        run: npm run build
+      - name: Build frontend and browser bridge sidecar
+        shell: pwsh
+        run: ./scripts/prepare-sidecar.ps1
 
       - name: Build Tauri app
         working-directory: apps/desktop
