@@ -1,7 +1,7 @@
 import {
   ArrowDown,
   ArrowUp,
-  FileDown,
+  FolderOpen,
   Pause,
   Play,
   RefreshCw,
@@ -11,15 +11,18 @@ import {
 } from 'lucide-react';
 import type { Download, ProgressSnapshot } from '../types';
 import {
+  categoryLabel,
+  extractDomain,
   formatBytes,
   formatEta,
+  formatProgress,
   formatSpeed,
   progressRatio,
-  stateBgColor,
   stateColor,
   stateLabel,
   truncateFilename,
 } from '../utils/format';
+import { FileTypeIcon, ProgressBar, StatusIndicator } from './ui';
 
 interface DownloadRowProps {
   download: Download;
@@ -29,11 +32,13 @@ interface DownloadRowProps {
   canMoveUp?: boolean;
   canMoveDown?: boolean;
   onSelect?: (id: string) => void;
+  onContextMenu?: (e: React.MouseEvent, download: Download) => void;
   onPause?: (id: string) => void;
   onResume?: (id: string) => void;
   onCancel?: (id: string) => void;
   onRetry?: (id: string) => void;
   onRemove?: (id: string) => void;
+  onOpenFolder?: (id: string) => void;
   onMoveUp?: (id: string) => void;
   onMoveDown?: (id: string) => void;
 }
@@ -46,11 +51,13 @@ export function DownloadRow({
   canMoveUp = false,
   canMoveDown = false,
   onSelect,
+  onContextMenu,
   onPause,
   onResume,
   onCancel,
   onRetry,
   onRemove,
+  onOpenFolder,
   onMoveUp,
   onMoveDown,
 }: DownloadRowProps) {
@@ -61,26 +68,40 @@ export function DownloadRow({
   const eta = liveProgress?.eta_seconds ?? null;
 
   const ratio = progressRatio(downloadedBytes, totalBytes);
+  const percentText = formatProgress(downloadedBytes, totalBytes);
+  const domain = extractDomain(download.url);
+
   const isActive = ['downloading', 'probing', 'retrying', 'verifying'].includes(state);
-  const isQueued = state === 'queued';
+  const isQueued = state === 'queued' || state === 'created';
   const isPaused = state === 'paused';
   const isFailed = state === 'failed';
+  const isCompleted = state === 'completed';
+  const isCancelled = state === 'cancelled' || state === 'cancelling';
   const isTerminal = ['completed', 'cancelled', 'failed'].includes(state);
   const color = stateColor(state);
 
   return (
     <div
-      className="group flex items-center gap-3 px-4 py-2 border-b transition-colors cursor-pointer"
+      className="group flex items-center gap-3 px-4 py-2.5 border-b transition-colors duration-100 cursor-pointer hover:bg-[var(--bg-surface-hover)]"
       style={{
         borderColor: 'var(--border)',
-        minHeight: '56px',
-        background: selected ? 'var(--accent-light)' : 'transparent',
+        background: selected ? 'var(--bg-row-selected)' : 'transparent',
+        opacity: isCancelled ? 0.72 : 1,
       }}
       onClick={() => onSelect?.(download.id)}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        onContextMenu?.(e, download);
+      }}
       onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
+        if (e.key === 'Enter') {
           e.preventDefault();
           onSelect?.(download.id);
+        } else if (e.key === ' ') {
+          e.preventDefault();
+          if ((isActive || isQueued) && onPause) onPause(download.id);
+          else if (isPaused && onResume) onResume(download.id);
+          else onSelect?.(download.id);
         }
       }}
       tabIndex={0}
@@ -88,115 +109,171 @@ export function DownloadRow({
       aria-selected={selected}
       aria-label={`${download.display_name} — ${stateLabel(state)}`}
     >
-      {/* File icon + Status dot */}
-      <div className="relative shrink-0">
-        <FileDown size={20} strokeWidth={1.5} style={{ color: 'var(--text-tertiary)' }} />
-        <div
-          className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2"
+      {/* File Type Icon + Quiet Status Dot */}
+      <div
+        className="relative flex items-center justify-center w-9 h-9 rounded-[var(--radius-md)] shrink-0"
+        style={{
+          background: selected ? 'var(--accent-light)' : 'var(--bg-sunken)',
+          border: `1px solid ${selected ? 'var(--accent-border)' : 'var(--border)'}`,
+        }}
+      >
+        <FileTypeIcon
+          category={download.category}
+          filename={download.display_name}
+          size={17}
+        />
+        <span
+          className="absolute -bottom-1 -right-1 w-2.5 h-2.5 rounded-full border-2"
           style={{
             background: color,
-            borderColor: 'var(--bg-raised)',
+            borderColor: 'var(--bg)',
           }}
           title={stateLabel(state)}
         />
       </div>
 
-      {/* File info */}
+      {/* Primary File Details + Progress */}
       <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 mb-0.5">
+        <div className="flex items-center gap-2 min-w-0">
           <span
-            className="font-medium truncate"
-            style={{ fontSize: '13px', color: 'var(--text-primary)' }}
+            className="font-medium truncate text-[13px]"
+            style={{ color: 'var(--text-primary)' }}
             title={download.display_name}
           >
-            {truncateFilename(download.display_name, 52)}
+            {truncateFilename(download.display_name, 56)}
           </span>
-          <span
-            className="shrink-0 text-[11px] px-1.5 py-0.5 rounded-[var(--radius-sm)] font-medium"
-            style={{
-              background: stateBgColor(state),
-              color,
-            }}
-          >
-            {stateLabel(state)}
-          </span>
+          <StatusIndicator state={state} />
+          {showReorder && (
+            <span
+              className="text-[10.5px] font-mono tabular-nums px-1.5 py-0.5 rounded-[var(--radius-sm)] shrink-0"
+              style={{
+                background: 'var(--bg-sunken)',
+                color: 'var(--text-tertiary)',
+                border: '1px solid var(--border)',
+              }}
+              title="Queue position"
+            >
+              #{download.queue_position + 1}
+            </span>
+          )}
         </div>
 
-        {/* Progress bar (only when total is known and not completed) */}
-        {ratio !== null && state !== 'completed' && (
-          <div
-            className="w-full h-[3px] rounded-full overflow-hidden mt-1"
-            style={{ background: 'var(--border)' }}
-          >
-            <div
-              className="h-full rounded-full transition-all"
-              style={{
-                width: `${(ratio * 100).toFixed(1)}%`,
-                background: color,
-                transitionDuration: 'var(--duration-normal)',
-              }}
+        <div
+          className="flex items-center gap-2 mt-0.5 text-[11.5px] min-w-0"
+          style={{ color: 'var(--text-tertiary)' }}
+        >
+          <span className="truncate font-mono text-[11px]" title={domain}>
+            {domain}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span className="shrink-0">{categoryLabel(download.category)}</span>
+          {download.supports_ranges === true && state === 'downloading' && (
+            <>
+              <span aria-hidden="true" className="hidden md:inline">
+                ·
+              </span>
+              <span className="hidden md:inline shrink-0 tabular-nums">
+                {liveProgress?.active_connections ?? download.connection_count} conn
+              </span>
+            </>
+          )}
+          {percentText && state !== 'completed' && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span
+                className="shrink-0 tabular-nums font-medium"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                {percentText}
+              </span>
+            </>
+          )}
+        </div>
+
+        {/* Determinate / Indeterminate Progress Bar */}
+        {!isCompleted && !isCancelled && !isFailed && (
+          <div className="mt-1.5">
+            <ProgressBar
+              ratio={ratio}
+              indeterminate={ratio === null && isActive}
+              color={color}
+              height={3}
             />
           </div>
         )}
 
-        {/* Indeterminate bar when downloading with unknown Content-Length */}
-        {ratio === null && isActive && (
-          <div
-            className="w-full h-[3px] rounded-full overflow-hidden mt-1"
-            style={{ background: 'var(--border)' }}
-          >
-            <div
-              className="h-full w-1/3 rounded-full animate-pulse"
-              style={{ background: color }}
-            />
-          </div>
-        )}
-
-        {/* Error message */}
+        {/* Real failure error line */}
         {isFailed && download.error_message && (
           <p
-            className="text-[11px] mt-0.5 truncate"
+            className="text-[11.5px] mt-1 truncate"
             style={{ color: 'var(--status-failed)' }}
             title={download.error_message}
           >
+            {download.error_code ? `[${download.error_code}] ` : ''}
             {download.error_message}
           </p>
         )}
       </div>
 
-      {/* Size + Speed + ETA (tabular-nums prevents jitter) */}
+      {/* Metrics Columns (Strict Tabular Numerals) */}
       <div
-        className="flex items-center gap-3 shrink-0 text-right tabular-nums"
-        style={{ fontSize: '12px', color: 'var(--text-secondary)' }}
+        className="flex items-center gap-3 lg:gap-4 shrink-0 text-right tabular-nums text-[12px]"
+        style={{ color: 'var(--text-secondary)' }}
       >
-        <span className="w-[116px] text-right truncate">
-          {totalBytes
-            ? `${formatBytes(downloadedBytes)} / ${formatBytes(totalBytes)}`
-            : downloadedBytes > 0
-              ? formatBytes(downloadedBytes)
-              : '—'}
+        <div className="w-[104px] lg:w-[128px] text-right truncate">
+          {totalBytes ? (
+            <span>
+              <span style={{ color: 'var(--text-primary)' }}>
+                {formatBytes(downloadedBytes)}
+              </span>
+              <span style={{ color: 'var(--text-tertiary)' }}>
+                {' '}
+                / {formatBytes(totalBytes)}
+              </span>
+            </span>
+          ) : downloadedBytes > 0 ? (
+            <span style={{ color: 'var(--text-primary)' }}>
+              {formatBytes(downloadedBytes)}
+            </span>
+          ) : (
+            <span style={{ color: 'var(--text-tertiary)' }}>—</span>
+          )}
+        </div>
+
+        <span
+          className="hidden sm:inline-block w-[76px] lg:w-[82px] text-right font-mono text-[11.5px]"
+          style={{
+            color:
+              state === 'downloading' && speed > 0
+                ? 'var(--status-active)'
+                : 'var(--text-tertiary)',
+          }}
+        >
+          {state === 'downloading' ? formatSpeed(speed) : '—'}
         </span>
 
-        <span className="hidden sm:inline-block w-[76px] text-right">
-          {state === 'downloading' ? formatSpeed(speed) : ''}
-        </span>
-
-        <span className="hidden md:inline-block w-[52px] text-right">
-          {state === 'downloading' ? formatEta(eta) : ''}
+        <span
+          className="hidden md:inline-block w-[52px] lg:w-[56px] text-right font-mono text-[11.5px]"
+          style={{ color: 'var(--text-tertiary)' }}
+        >
+          {state === 'downloading' ? formatEta(eta) : '—'}
         </span>
       </div>
 
-      {/* Row Actions */}
-      <div className="flex items-center gap-0.5 shrink-0 opacity-85 group-hover:opacity-100 focus-within:opacity-100">
+      {/* Row Quick Actions */}
+      <div
+        className="flex items-center justify-end gap-0.5 sm:gap-1 w-[72px] sm:w-[96px] shrink-0 opacity-85 group-hover:opacity-100 focus-within:opacity-100"
+        onClick={(e) => e.stopPropagation()}
+      >
         {showReorder && (
           <>
-            <ActionButton
+            <RowActionButton
               icon={ArrowUp}
               label="Move up in queue"
               disabled={!canMoveUp}
               onClick={() => onMoveUp?.(download.id)}
             />
-            <ActionButton
+            <RowActionButton
               icon={ArrowDown}
               label="Move down in queue"
               disabled={!canMoveDown}
@@ -204,27 +281,53 @@ export function DownloadRow({
             />
           </>
         )}
+
         {(isActive || isQueued) && onPause && (
-          <ActionButton icon={Pause} label="Pause" onClick={() => onPause(download.id)} />
-        )}
-        {isPaused && onResume && (
-          <ActionButton icon={Play} label="Resume" onClick={() => onResume(download.id)} />
-        )}
-        {(isFailed || state === 'cancelled') && onRetry && (
-          <ActionButton icon={RefreshCw} label="Retry" onClick={() => onRetry(download.id)} />
-        )}
-        {!isTerminal && state !== 'cancelling' && onCancel && (
-          <ActionButton
-            icon={X}
-            label="Cancel"
-            onClick={() => onCancel(download.id)}
-            destructive
+          <RowActionButton
+            icon={Pause}
+            label="Pause download"
+            onClick={() => onPause(download.id)}
           />
         )}
+
+        {isPaused && onResume && (
+          <RowActionButton
+            icon={Play}
+            label="Resume download"
+            onClick={() => onResume(download.id)}
+          />
+        )}
+
+        {(isFailed || state === 'cancelled') && onRetry && (
+          <RowActionButton
+            icon={RefreshCw}
+            label="Retry download"
+            onClick={() => onRetry(download.id)}
+          />
+        )}
+
+        {isCompleted && onOpenFolder && (
+          <RowActionButton
+            icon={FolderOpen}
+            label="Show in folder"
+            onClick={() => onOpenFolder(download.id)}
+          />
+        )}
+
+        {!isTerminal && state !== 'cancelling' && onCancel && (
+          <RowActionButton
+            icon={X}
+            label="Cancel download"
+            destructive
+            onClick={() => onCancel(download.id)}
+          />
+        )}
+
         {isTerminal && onRemove && (
-          <ActionButton
+          <RowActionButton
             icon={Trash2}
-            label="Remove from list"
+            label="Remove record"
+            destructive
             onClick={() => onRemove(download.id)}
           />
         )}
@@ -233,7 +336,7 @@ export function DownloadRow({
   );
 }
 
-function ActionButton({
+function RowActionButton({
   icon: Icon,
   label,
   onClick,
@@ -249,29 +352,16 @@ function ActionButton({
   return (
     <button
       type="button"
+      onClick={onClick}
       disabled={disabled}
-      onClick={(e) => {
-        e.stopPropagation();
-        onClick();
-      }}
-      className="p-1.5 rounded-[var(--radius-sm)] transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-default"
+      title={label}
+      aria-label={label}
+      className="p-1.5 rounded-[var(--radius-sm)] transition-colors duration-100 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed hover:bg-[var(--bg-surface-active)]"
       style={{
         color: destructive ? 'var(--status-failed)' : 'var(--text-secondary)',
       }}
-      onMouseEnter={(e) => {
-        if (!disabled) {
-          e.currentTarget.style.background = destructive
-            ? 'var(--status-failed-bg)'
-            : 'var(--bg-sunken)';
-        }
-      }}
-      onMouseLeave={(e) => {
-        e.currentTarget.style.background = 'transparent';
-      }}
-      title={label}
-      aria-label={label}
     >
-      <Icon size={14} strokeWidth={1.5} />
+      <Icon size={14} strokeWidth={1.75} />
     </button>
   );
 }

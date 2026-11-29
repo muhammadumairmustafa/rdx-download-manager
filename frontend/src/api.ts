@@ -9,6 +9,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type {
   AppConfig,
+  BrowserBridgeStatus,
   BrowserHandoffEvent,
   CommandResponse,
   CreateDownloadRequest,
@@ -102,6 +103,14 @@ class RdxApi {
 
   async openDownloadFolder(id: string): Promise<void> {
     await this.call<null>('open_download_folder', { id });
+  }
+
+  async getBrowserBridgeStatus(): Promise<BrowserBridgeStatus> {
+    return this.call<BrowserBridgeStatus>('get_browser_bridge_status');
+  }
+
+  async reregisterBrowserBridge(): Promise<BrowserBridgeStatus> {
+    return this.call<BrowserBridgeStatus>('reregister_browser_bridge');
   }
 
   async subscribeEvents(handlers: RdxEventHandlers): Promise<() => void> {

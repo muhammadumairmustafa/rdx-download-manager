@@ -2852,7 +2852,7 @@ checksum = "20675572f6f24e9e76ef639bc5552774ed45f1c30e2951e1e99c59888861c539"
 
 [[package]]
 name = "rdx-browser-bridge"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "rdx-core",
  "rdx-engine",
@@ -2865,7 +2865,7 @@ dependencies = [
 
 [[package]]
 name = "rdx-core"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "chrono",
  "serde",
@@ -2877,7 +2877,7 @@ dependencies = [
 
 [[package]]
 name = "rdx-desktop"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "rdx-browser-bridge",
  "rdx-core",
@@ -2897,7 +2897,7 @@ dependencies = [
 
 [[package]]
 name = "rdx-engine"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "bytes",
@@ -2924,7 +2924,7 @@ dependencies = [
 
 [[package]]
 name = "rdx-queue"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "chrono",
  "futures",
@@ -2943,7 +2943,7 @@ dependencies = [
 
 [[package]]
 name = "rdx-storage"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "chrono",
  "rdx-core",

@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
-import { ChevronDown, ChevronRight, Link as LinkIcon, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, Link as LinkIcon, ShieldCheck } from 'lucide-react';
 import type { CollisionPolicy, CreateDownloadRequest } from '../types';
+import { Button, Input, Modal } from './ui';
 
 interface AddDownloadDialogProps {
   open: boolean;
@@ -53,23 +54,12 @@ export function AddDownloadDialog({
     }
   }, [open, defaultDir, defaultConnections, initialUrl, initialFilename]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     const trimmedUrl = url.trim();
     if (!trimmedUrl) {
-      setError('Please enter a URL');
+      setError('Please enter an HTTP or HTTPS URL');
       return;
     }
 
@@ -117,90 +107,50 @@ export function AddDownloadDialog({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: 'rgba(0, 0, 0, 0.35)' }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Add download"
+    <Modal
+      open={open}
+      title={handoffOrigin ? 'Confirm Browser Download' : 'Add Download'}
+      subtitle={
+        handoffOrigin
+          ? `Handed off from ${handoffOrigin}`
+          : 'Probe server capabilities and queue an HTTP/HTTPS transfer'
+      }
+      onClose={onClose}
+      maxWidthClass="max-w-lg"
     >
-      <div
-        className="w-full max-w-md rounded-[var(--radius-lg)] overflow-hidden"
-        style={{
-          background: 'var(--bg-overlay)',
-          boxShadow: 'var(--shadow-lg)',
-          border: '1px solid var(--border)',
-        }}
-      >
-        <div
-          className="flex items-center justify-between px-5 py-3 border-b"
-          style={{ borderColor: 'var(--border)' }}
-        >
-          <h2
-            className="font-semibold"
-            style={{ fontSize: '14px', color: 'var(--text-primary)' }}
+      <form onSubmit={handleSubmit} className="p-5 flex flex-col gap-4">
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="download-url"
+            className="text-[12px] font-medium"
+            style={{ color: 'var(--text-secondary)' }}
           >
-            Add Download
-          </h2>
-          <button
-            onClick={onClose}
-            className="p-1 rounded-[var(--radius-sm)] transition-colors cursor-pointer"
-            style={{ color: 'var(--text-tertiary)' }}
-            aria-label="Close dialog"
-          >
-            <X size={16} strokeWidth={1.5} />
-          </button>
+            Source URL
+          </label>
+          <Input
+            ref={inputRef}
+            id="download-url"
+            type="url"
+            value={url}
+            onChange={(e) => {
+              setUrl(e.target.value);
+              setError(null);
+            }}
+            leftIcon={<LinkIcon size={13} strokeWidth={1.75} />}
+            hasError={Boolean(error)}
+            placeholder="https://example.com/archive.tar.gz"
+            autoComplete="off"
+            spellCheck={false}
+          />
+          {error && (
+            <p className="text-[11.5px]" style={{ color: 'var(--status-failed)' }}>
+              {error}
+            </p>
+          )}
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 flex flex-col gap-3.5">
-          {/* URL */}
-          <div className="flex flex-col gap-1">
-            <label
-              htmlFor="download-url"
-              className="text-[12px] font-medium"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              URL
-            </label>
-            <div className="relative">
-              <LinkIcon
-                size={14}
-                strokeWidth={1.5}
-                className="absolute left-3 top-1/2 -translate-y-1/2"
-                style={{ color: 'var(--text-tertiary)' }}
-              />
-              <input
-                ref={inputRef}
-                id="download-url"
-                type="url"
-                value={url}
-                onChange={(e) => {
-                  setUrl(e.target.value);
-                  setError(null);
-                }}
-                placeholder="https://example.com/archive.zip"
-                className="w-full pl-9 pr-3 py-2 rounded-[var(--radius-md)] text-[13px] outline-none"
-                style={{
-                  background: 'var(--bg-sunken)',
-                  border: `1px solid ${error ? 'var(--status-failed)' : 'var(--border)'}`,
-                  color: 'var(--text-primary)',
-                }}
-                autoComplete="off"
-                spellCheck={false}
-              />
-            </div>
-            {error && (
-              <p className="text-[11px]" style={{ color: 'var(--status-failed)' }}>
-                {error}
-              </p>
-            )}
-          </div>
-
-          {/* Filename */}
-          <div className="flex flex-col gap-1">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="flex flex-col gap-1.5">
             <label
               htmlFor="download-filename"
               className="text-[12px] font-medium"
@@ -208,221 +158,190 @@ export function AddDownloadDialog({
             >
               Filename <span style={{ color: 'var(--text-tertiary)' }}>(optional)</span>
             </label>
-            <input
+            <Input
               id="download-filename"
               type="text"
               value={filename}
               onChange={(e) => setFilename(e.target.value)}
-              placeholder="Auto-detected from server"
-              className="w-full px-3 py-1.5 rounded-[var(--radius-md)] text-[13px] outline-none"
-              style={{
-                background: 'var(--bg-sunken)',
-                border: '1px solid var(--border)',
-                color: 'var(--text-primary)',
-              }}
+              placeholder="Auto-detected"
               autoComplete="off"
               spellCheck={false}
             />
           </div>
 
-          {/* Destination folder */}
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1.5">
             <label
-              htmlFor="download-dest"
+              htmlFor="download-collision"
               className="text-[12px] font-medium"
               style={{ color: 'var(--text-secondary)' }}
             >
-              Destination Folder
+              If File Exists
             </label>
-            <input
-              id="download-dest"
-              type="text"
-              value={destinationDir}
-              onChange={(e) => setDestinationDir(e.target.value)}
-              placeholder="Default downloads directory"
-              className="w-full px-3 py-1.5 rounded-[var(--radius-md)] text-[12px] font-mono outline-none"
+            <select
+              id="download-collision"
+              value={collisionPolicy}
+              onChange={(e) => setCollisionPolicy(e.target.value as CollisionPolicy)}
+              className="h-8 px-2.5 rounded-[var(--radius-md)] text-[12.5px] outline-none cursor-pointer"
               style={{
                 background: 'var(--bg-sunken)',
                 border: '1px solid var(--border)',
                 color: 'var(--text-primary)',
               }}
-              autoComplete="off"
-              spellCheck={false}
+            >
+              <option value="rename">Auto-rename (-1, -2)</option>
+              <option value="ask">Stop & report collision</option>
+              <option value="overwrite">Overwrite existing file</option>
+              <option value="cancel">Cancel transfer</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="download-dest"
+            className="text-[12px] font-medium"
+            style={{ color: 'var(--text-secondary)' }}
+          >
+            Destination Folder
+          </label>
+          <Input
+            id="download-dest"
+            type="text"
+            mono
+            value={destinationDir}
+            onChange={(e) => setDestinationDir(e.target.value)}
+            placeholder="Default downloads directory"
+            autoComplete="off"
+            spellCheck={false}
+          />
+        </div>
+
+        {handoffOrigin && (
+          <label
+            className="flex items-start gap-2.5 p-3 rounded-[var(--radius-md)] text-[12px] cursor-pointer"
+            style={{
+              background: 'var(--bg-sunken)',
+              border: '1px solid var(--border)',
+              color: 'var(--text-secondary)',
+            }}
+          >
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={trustOrigin}
+              onChange={(e) => setTrustOrigin(e.target.checked)}
             />
-          </div>
-
-          {/* Advanced disclosure */}
-          <div>
-            <button
-              type="button"
-              onClick={() => setShowAdvanced(!showAdvanced)}
-              className="flex items-center gap-1 text-[12px] font-medium cursor-pointer"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              {showAdvanced ? (
-                <ChevronDown size={14} strokeWidth={1.75} />
-              ) : (
-                <ChevronRight size={14} strokeWidth={1.75} />
-              )}
-              Advanced Options
-            </button>
-
-            {showAdvanced && (
-              <div
-                className="mt-2.5 p-3 rounded-[var(--radius-md)] border flex flex-col gap-3"
-                style={{
-                  background: 'var(--bg-sunken)',
-                  borderColor: 'var(--border)',
-                }}
+            <span>
+              Trust future downloads from{' '}
+              <code
+                className="font-mono text-[11px]"
+                style={{ color: 'var(--text-primary)' }}
               >
-                <div className="flex items-center justify-between gap-3">
-                  <label
-                    htmlFor="adv-conns"
-                    className="text-[12px]"
-                    style={{ color: 'var(--text-secondary)' }}
-                  >
-                    Connections (1–16)
-                  </label>
-                  <input
-                    id="adv-conns"
-                    type="number"
-                    min={1}
-                    max={16}
-                    value={connections}
-                    onChange={(e) =>
-                      setConnections(Math.max(1, Math.min(16, Number(e.target.value) || 1)))
-                    }
-                    className="w-20 px-2 py-1 rounded-[var(--radius-sm)] text-[12px] tabular-nums outline-none"
-                    style={{
-                      background: 'var(--bg-raised)',
-                      border: '1px solid var(--border)',
-                      color: 'var(--text-primary)',
-                    }}
-                  />
-                </div>
+                {handoffOrigin}
+              </code>{' '}
+              so browser handoffs auto-start without asking.
+            </span>
+          </label>
+        )}
 
-                <div className="flex items-center justify-between gap-3">
-                  <label
-                    htmlFor="adv-limit"
-                    className="text-[12px]"
-                    style={{ color: 'var(--text-secondary)' }}
-                  >
-                    Speed Limit (KB/s)
-                  </label>
-                  <input
-                    id="adv-limit"
-                    type="number"
-                    min={0}
-                    value={speedLimitKb}
-                    onChange={(e) => setSpeedLimitKb(e.target.value)}
-                    placeholder="Unlimited"
-                    className="w-28 px-2 py-1 rounded-[var(--radius-sm)] text-[12px] tabular-nums outline-none"
-                    style={{
-                      background: 'var(--bg-raised)',
-                      border: '1px solid var(--border)',
-                      color: 'var(--text-primary)',
-                    }}
-                  />
-                </div>
+        <div>
+          <button
+            type="button"
+            onClick={() => setShowAdvanced((v) => !v)}
+            className="inline-flex items-center gap-1.5 text-[12px] font-medium cursor-pointer"
+            style={{ color: 'var(--text-secondary)' }}
+          >
+            {showAdvanced ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+            <span>Engine & Verification Options</span>
+          </button>
 
-                <div className="flex items-center justify-between gap-3">
-                  <label
-                    htmlFor="adv-collision"
-                    className="text-[12px]"
-                    style={{ color: 'var(--text-secondary)' }}
-                  >
-                    If File Exists
-                  </label>
-                  <select
-                    id="adv-collision"
-                    value={collisionPolicy}
-                    onChange={(e) => setCollisionPolicy(e.target.value as CollisionPolicy)}
-                    className="px-2 py-1 rounded-[var(--radius-sm)] text-[12px] outline-none"
-                    style={{
-                      background: 'var(--bg-raised)',
-                      border: '1px solid var(--border)',
-                      color: 'var(--text-primary)',
-                    }}
-                  >
-                    <option value="rename">Auto-rename</option>
-                    <option value="ask">Fail / ask</option>
-                    <option value="overwrite">Overwrite</option>
-                  </select>
-                </div>
-
-                <div className="flex flex-col gap-1">
-                  <label
-                    htmlFor="adv-sha"
-                    className="text-[12px]"
-                    style={{ color: 'var(--text-secondary)' }}
-                  >
-                    Expected SHA-256 (optional)
-                  </label>
-                  <input
-                    id="adv-sha"
-                    type="text"
-                    value={expectedSha256}
-                    onChange={(e) => setExpectedSha256(e.target.value)}
-                    placeholder="64-char hex digest"
-                    className="w-full px-2 py-1 rounded-[var(--radius-sm)] text-[11px] font-mono outline-none"
-                    style={{
-                      background: 'var(--bg-raised)',
-                      border: '1px solid var(--border)',
-                      color: 'var(--text-primary)',
-                    }}
-                    spellCheck={false}
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Browser handoff origin trust option */}
-          {handoffOrigin && (
-            <label
-              className="flex items-center gap-2 text-[12px] cursor-pointer"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              <input
-                type="checkbox"
-                checked={trustOrigin}
-                onChange={(e) => setTrustOrigin(e.target.checked)}
-              />
-              <span>
-                Always start future downloads from{' '}
-                <code className="font-mono text-[11px]">{handoffOrigin}</code> without prompting
-              </span>
-            </label>
-          )}
-
-          {/* Actions */}
-          <div className="flex items-center justify-end gap-2 mt-1">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-1.5 rounded-[var(--radius-md)] text-[13px] font-medium cursor-pointer"
+          {showAdvanced && (
+            <div
+              className="mt-2.5 p-3.5 rounded-[var(--radius-md)] flex flex-col gap-3"
               style={{
                 background: 'var(--bg-sunken)',
-                color: 'var(--text-secondary)',
                 border: '1px solid var(--border)',
               }}
             >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="px-4 py-1.5 rounded-[var(--radius-md)] text-[13px] font-medium cursor-pointer disabled:opacity-60"
-              style={{
-                background: 'var(--accent)',
-                color: 'var(--text-inverse)',
-              }}
-            >
-              {submitting ? 'Adding…' : 'Download'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+              <div className="flex items-center justify-between gap-3">
+                <label
+                  htmlFor="add-connections"
+                  className="text-[12px]"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  Max Connections
+                </label>
+                <div className="flex items-center gap-2.5">
+                  <input
+                    id="add-connections"
+                    type="range"
+                    min={1}
+                    max={16}
+                    value={connections}
+                    onChange={(e) => setConnections(parseInt(e.target.value, 10))}
+                    className="w-28"
+                  />
+                  <span className="w-6 text-right font-mono tabular-nums text-[12px]">
+                    {connections}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-3">
+                <label
+                  htmlFor="add-speed-limit"
+                  className="text-[12px]"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  Speed Limit (KB/s)
+                </label>
+                <Input
+                  id="add-speed-limit"
+                  type="number"
+                  min={0}
+                  value={speedLimitKb}
+                  onChange={(e) => setSpeedLimitKb(e.target.value)}
+                  placeholder="Unlimited"
+                  className="w-32 text-right tabular-nums"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="add-sha256"
+                  className="inline-flex items-center gap-1.5 text-[12px]"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  <ShieldCheck size={13} />
+                  Expected SHA-256 Digest (optional)
+                </label>
+                <Input
+                  id="add-sha256"
+                  type="text"
+                  mono
+                  value={expectedSha256}
+                  onChange={(e) => setExpectedSha256(e.target.value)}
+                  placeholder="64-character hex digest"
+                  spellCheck={false}
+                  autoComplete="off"
+                />
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div
+          className="flex items-center justify-end gap-2 pt-3 border-t"
+          style={{ borderColor: 'var(--border)' }}
+        >
+          <Button variant="ghost" size="md" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="primary" size="md" type="submit" loading={submitting}>
+            {submitting ? 'Starting…' : 'Start Download'}
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }

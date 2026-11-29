@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  categoryLabel,
+  extractDomain,
   formatBytes,
   formatEta,
   formatProgress,
   formatSpeed,
   progressRatio,
+  redactUrl,
   stateLabel,
   truncateFilename,
 } from '../src/utils/format.ts';
@@ -49,4 +52,13 @@ test('stateLabel maps known states', () => {
   assert.equal(stateLabel('downloading'), 'Downloading');
   assert.equal(stateLabel('probing'), 'Probing…');
   assert.equal(stateLabel('completed'), 'Completed');
+});
+
+test('extractDomain, redactUrl, and categoryLabel handle real URLs safely', () => {
+  assert.equal(extractDomain('https://releases.ubuntu.com/24.04/ubuntu.iso'), 'releases.ubuntu.com');
+  assert.equal(
+    redactUrl('https://user:secret@example.com/file.zip?token=abc'),
+    'https://REDACTED@example.com/file.zip?REDACTED'
+  );
+  assert.equal(categoryLabel('software'), 'Software');
 });

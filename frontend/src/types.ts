@@ -166,4 +166,47 @@ export interface BrowserHandoffEvent {
   auto_started: boolean;
 }
 
-export type NavigationView = 'downloads' | 'queue' | 'completed' | 'settings';
+export interface RecordedHandoff {
+  url: string;
+  suggested_filename: string | null;
+  origin: string | null;
+  auto_started: boolean;
+  received_at_ms: number;
+  outcome: string;
+}
+
+export interface BrowserRegistryStatus {
+  browser: string;
+  registry_key: string;
+  registered: boolean;
+  points_to_manifest: boolean;
+}
+
+export interface BrowserBridgeStatus {
+  ipc_listening: boolean;
+  ipc_port: number | null;
+  bridge_binary_path: string | null;
+  bridge_binary_exists: boolean;
+  manifest_path: string;
+  manifest_exists: boolean;
+  extension_id: string;
+  registered_browsers: BrowserRegistryStatus[];
+  last_ping_at_ms: number | null;
+  recent_handoffs: RecordedHandoff[];
+}
+
+export type NavigationView =
+  | 'overview'
+  | 'downloads'
+  | 'queue'
+  | 'completed'
+  | 'browser'
+  | 'categories'
+  | 'settings';
+
+export interface ToastMessage {
+  id: string;
+  tone: 'info' | 'success' | 'warning' | 'error';
+  title: string;
+  description?: string;
+}

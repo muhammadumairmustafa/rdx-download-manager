@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "RDX Download Manager Handoff",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1iBPXnfLosP5AGCd4p13cjFIeDF2Fv/+zb5dXi9mcTsjMtp92dRl0bQy8Rr74n/RTn2jmuESyflc2g0EaxLEWK2RWmhG4pR2VCWCg0Gnw1eQVB5Fak78uvOf6CVUyv/B5b6U3uV8r5Uz5Q9jEEZh0YIMf54yWKIaVfUngKpmcWt2eSCwke/5xVogT9PxusA+66l261hH9OjqnZuKK4UD7XkV/UhGlrS7L+Kg6DIMnBOlwHq1qQU2xuueMR0XdqSirBBz1jwLTnMHk8DeQuxsUGdt3jl0Uf8OMN1hdAMeiaADVVFwreBWE4TANM+QlHgo4sjG1qUyCSRvJvhDoJ1SpQIDAQAB",
   "description": "Hand off browser file downloads and direct non-DRM media files to RDX via Chrome Native Messaging.",
   "permissions": [

@@ -15,8 +15,14 @@ Get prebuilt releases from the **[GitHub Releases Page](https://github.com/muham
 | Component | Download Link | Notes |
 |---|---|---|
 | **GitHub Releases** | **[All Releases](https://github.com/muhammadumairmustafa/rdx-download-manager/releases/)** | Browse release notes and all version assets |
-| **Windows Installer (`.exe`)** | **[Latest Releases Page](https://github.com/muhammadumairmustafa/rdx-download-manager/releases/latest)** | Includes `rdx-desktop.exe` + bundled `rdx-browser-bridge.exe` sidecar (`RDX_0.1.0_x64-setup.exe`) |
-| **Browser Extension (`.zip`)** | **[Download `rdx-extension.zip`](https://github.com/muhammadumairmustafa/rdx-download-manager/releases/latest/download/rdx-extension.zip)** | Chromium MV3 extension for Chrome, Edge, and Brave |
+| **Windows Installer (`v0.3.0`)** | **[Download `RDX_0.3.0_x64-setup.exe`](https://github.com/muhammadumairmustafa/rdx-download-manager/releases/latest/download/RDX_0.3.0_x64-setup.exe)** | Bundles `rdx-desktop.exe` + `rdx-browser-bridge.exe` sidecar, startup & tray integration |
+| **Browser Extension (`v0.3.0`)** | **[Download `rdx-extension.zip`](https://github.com/muhammadumairmustafa/rdx-download-manager/releases/latest/download/rdx-extension.zip)** | Chromium MV3 extension for Chrome, Edge, and Brave |
+
+### Screenshots
+
+| Overview (Live Transfer & Engine Posture) | Downloads Workspace |
+|---|---|
+| ![RDX Overview](imgs/rdx1.png) | ![RDX Downloads Workspace](imgs/rdx2.png) |
 
 ### 1-Minute Setup
 
@@ -45,10 +51,13 @@ Many downloaders promise instant acceleration or display optimistic progress bef
 - **Queue & bandwidth controls** including configurable max simultaneous downloads, queue reordering, per-download and global token-bucket speed limits, and file categories.
 - **Integrity & filesystem safety** with constant-memory streaming SHA-256 verification, path-traversal sanitization, explicit collision policies (`Ask`, `Rename`, `Overwrite`, `Cancel`), and atomic temporary-to-destination finalization.
 
-### Desktop App, System Tray & Browser Integration
-- **Desktop interface** built with Tauri 2, React 19, and TypeScript featuring a download-centric list view, live speed & ETA (hidden when unknown or unstable), Queue/Completed/Settings views, a Details inspector with per-chunk progress bars, Light/Dark/System themes, and keyboard shortcuts (`Ctrl+N`, `Esc`).
-- **System tray & Windows startup behavior** — RDX can start automatically with Windows minimized to the system tray (`--minimized`), minimize to the tray when clicking the close button (**X**), and restore or open **Add Download** directly from the tray menu (all toggles configurable under **Settings → Startup & System Tray**).
-- **Windows NSIS installer** bundling `rdx-browser-bridge.exe` as a sidecar, handling clean upgrades (`taskkill` before replacing binaries) and uninstall registry cleanup.
+### Desktop App (`RDX Graphite`), System Tray & Browser Integration
+- **RDX Graphite desktop interface** built with Tauri 2, React 19, and TypeScript (`Dark Graphite` default plus Light and System theme options):
+  - **7 dedicated workspaces:** **Overview**, **Downloads**, **Queue**, **Completed**, **Categories**, **Browser Integration**, and **Settings**.
+  - **Downloads Workspace & Inspector:** Instant filename/domain search (`/`), status filter tabs, category & sort dropdowns, strict `tabular-nums` size/speed/ETA columns, right-click context menu (`Pause`, `Resume`, `Retry`, `Show in Folder`, `Inspect Details`, `Copy Source URL`, `Cancel`, `Remove`), arrow-key navigation, toast notifications, and a contextual Inspector with live per-chunk progress bars and SHA-256 verification status.
+  - **Browser Integration Center:** Real-time diagnostics showing localhost IPC port, `rdx-browser-bridge.exe` presence, Chrome/Edge/Chromium/Brave Windows registry registration status, a **Re-register Native Host** repair button, live session browser handoffs, and trusted-origin rules.
+- **System tray & Windows startup behavior** — RDX can start automatically with Windows minimized to the system tray (`--minimized`), minimize to the tray when clicking the close button (**X**), and restore or open **Add Download** directly from the tray menu (all toggles configurable under **Settings → Desktop Behavior & Appearance**).
+- **Windows NSIS installer (`RDX_0.3.0_x64-setup.exe`)** bundling `rdx-browser-bridge.exe` as a sidecar, handling clean upgrades (`taskkill` before replacing binaries) and uninstall registry cleanup.
 - **Chromium MV3 browser extension (`rdx-extension.zip`)**:
   - Automatically captures browser file downloads (`chrome.downloads.onCreated`) and cancels Chrome's duplicate transfer only after RDX confirms receipt.
   - Adds a **"Download with RDX"** right-click context menu on links, `<video>`, and `<audio>` elements.
@@ -110,10 +119,10 @@ Created ──▶ Probing ──▶ Queued ──▶ Downloading ──▶ Verif
 | **Queue & Storage** | SQLite migrations & crash/restart recovery | Implemented & Tested | `001_initial.sql`, `002_queue_and_hashes.sql` |
 | | Max active downloads & queue reordering | Implemented & Tested | Persisted queue positions |
 | | Global & per-download speed limits | Implemented & Tested | Dynamic token-bucket `BandwidthLimiter` |
-| **Desktop UI** | Downloads, Queue, Completed & Settings screens | Implemented & Built | Tauri 2 + React 19 + TypeScript |
-| | Details panel with per-chunk bars & fallback notices | Implemented | Typed Tauri commands & `rdx://*` events |
-| | Light / Dark / System theme & keyboard navigation | Implemented | `Ctrl+N`, `Esc`, `tabular-nums`, reduced motion |
-| **Packaging & Tray** | Windows NSIS setup, tray icon, startup minimized & minimize-to-tray | Verified Locally | `RDX_0.1.0_x64-setup.exe` bundles `rdx-browser-bridge.exe` sidecar |
+| **Desktop UI (RDX Graphite)** | Overview, Downloads, Queue, Completed, Categories, Browser Integration & Settings | Implemented & Built | Tauri 2 + React 19 + TypeScript (`Ctrl+N`, `Ctrl+1..7`, `/`, context menus, toasts) |
+| | Inspector with per-chunk bars, SHA-256 status & fallback notices | Implemented | Typed Tauri commands & `rdx://*` events |
+| | Dark Graphite / Light / System themes & keyboard navigation | Implemented | Tabular numerals, reduced motion, responsive `720×500`+ layout |
+| **Packaging & Tray** | Windows NSIS setup, tray icon, startup minimized & minimize-to-tray | Verified Locally | `RDX_0.3.0_x64-setup.exe` bundles `rdx-browser-bridge.exe` sidecar |
 | **Browser Extension** | Chromium MV3 extension + auto-registered Native Messaging host | Implemented & Tested | Auto-connects via pinned ID (`hnmhnfbllklmjfoejaheocgbfjmfpfha`); YouTube/DRM not bypassed |
 | **Planned** | Clipboard URL detection (opt-in) | Planned | Modeled in settings; listener not yet wired |
 | | Benchmark report & interactive UI screenshots | Planned | Pending controlled benchmark & GUI walkthrough |
@@ -163,14 +172,14 @@ npx @tauri-apps/cli@2 build
 
 This bundles the frontend and produces:
 - **Portable executable:** `target\release\rdx-desktop.exe`
-- **NSIS installer:** `target\release\bundle\nsis\RDX_0.1.0_x64-setup.exe`
-- **MSI installer:** `target\release\bundle\msi\RDX_0.1.0_x64_en-US.msi`
+- **NSIS installer:** `target\release\bundle\nsis\RDX_0.3.0_x64-setup.exe`
+- **MSI installer:** `target\release\bundle\msi\RDX_0.3.0_x64_en-US.msi`
 
 *(Note: Unsigned local builds will trigger Windows SmartScreen on other PCs until signed with a code-signing certificate.)*
 
 ### Browser Extension (Chrome / Edge / Brave)
 
-1. Install **RDX** using `RDX_0.1.0_x64-setup.exe` (which bundles `rdx-browser-bridge.exe`, registers Windows startup minimized to tray, and automatically registers Chrome/Edge Native Messaging on first launch).
+1. Install **RDX** using `RDX_0.3.0_x64-setup.exe` (which bundles `rdx-browser-bridge.exe`, registers Windows startup minimized to tray, and automatically registers Chrome/Edge Native Messaging on first launch).
 2. Open `chrome://extensions` (or `edge://extensions`), enable **Developer mode**, and click **Load unpacked** on [`browser-extension/`](browser-extension).
    - Thanks to the pinned manifest key (`hnmhnfbllklmjfoejaheocgbfjmfpfha`), no Extension ID copying or manual registry commands are needed.
 3. See [`browser-extension/README.md`](browser-extension/README.md) for permissions, usage, and developer setup.
@@ -208,7 +217,6 @@ npm run build
 
 ## Known Limitations
 
-- Interactive GUI end-to-end walkthrough and live application screenshots have not yet been captured.
 - Opt-in clipboard URL monitoring listener is modeled in settings (`clipboard_monitoring`) and planned for a future update.
 - No benchmark numbers are published yet.
 - The Chromium MV3 extension intentionally supports direct non-DRM HTTP/HTTPS files and browser download handoffs; encrypted/adaptive DRM streams (such as YouTube) are not bypassed.

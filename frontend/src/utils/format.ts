@@ -151,7 +151,96 @@ export function stateBgColor(state: string): string {
       return 'var(--status-paused-bg)';
     case 'failed':
       return 'var(--status-failed-bg)';
+    case 'cancelled':
+    case 'cancelling':
+      return 'var(--status-cancelled-bg)';
     default:
       return 'var(--status-queued-bg)';
   }
+}
+
+/**
+ * Get the semantic border color variable for a download state badge.
+ */
+export function stateBorderColor(state: string): string {
+  switch (state) {
+    case 'downloading':
+    case 'probing':
+    case 'retrying':
+    case 'verifying':
+      return 'var(--status-active-border)';
+    case 'completed':
+      return 'var(--status-completed-border)';
+    case 'paused':
+      return 'var(--status-paused-border)';
+    case 'failed':
+      return 'var(--status-failed-border)';
+    case 'cancelled':
+    case 'cancelling':
+      return 'var(--status-cancelled-border)';
+    default:
+      return 'var(--status-queued-border)';
+  }
+}
+
+/**
+ * Safely extract a hostname / source domain from an HTTP/HTTPS URL.
+ */
+export function extractDomain(rawUrl: string): string {
+  try {
+    const u = new URL(rawUrl);
+    return u.hostname || rawUrl;
+  } catch {
+    return rawUrl;
+  }
+}
+
+/**
+ * Redact embedded credentials and query strings from URLs before rendering in diagnostics.
+ */
+export function redactUrl(rawUrl: string): string {
+  try {
+    const u = new URL(rawUrl);
+    if (u.username || u.password) {
+      u.username = 'REDACTED';
+      u.password = '';
+    }
+    if (u.search) {
+      u.search = '?REDACTED';
+    }
+    return u.toString();
+  } catch {
+    return rawUrl;
+  }
+}
+
+/**
+ * Human-friendly category display name.
+ */
+export function categoryLabel(category: string): string {
+  const labels: Record<string, string> = {
+    documents: 'Documents',
+    archives: 'Archives',
+    video: 'Video',
+    audio: 'Audio',
+    software: 'Software',
+    images: 'Images',
+    other: 'Other',
+  };
+  return labels[category] || category;
+}
+
+/**
+ * Format an ISO timestamp or epoch milliseconds concisely.
+ */
+export function formatTimestamp(value: string | number | null | undefined): string {
+  if (value === null || value === undefined || value === '') return '—';
+  const date = typeof value === 'number' ? new Date(value) : new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 }

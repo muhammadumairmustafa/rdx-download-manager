@@ -1,6 +1,8 @@
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use rdx_browser_bridge::ipc::{
     IpcCommand, IpcEndpointInfo, IpcRequest, IpcResponse, MAX_IPC_LINE_BYTES,
@@ -22,10 +24,58 @@ use tokio::sync::mpsc;
 use tracing::{error, info, warn};
 use uuid::Uuid;
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecordedHandoff {
+    pub url: String,
+    pub suggested_filename: Option<String>,
+    pub origin: Option<String>,
+    pub auto_started: bool,
+    pub received_at_ms: u64,
+    pub outcome: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BrowserRegistryStatus {
+    pub browser: String,
+    pub registry_key: String,
+    pub registered: bool,
+    pub points_to_manifest: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BrowserBridgeStatus {
+    pub ipc_listening: bool,
+    pub ipc_port: Option<u16>,
+    pub bridge_binary_path: Option<String>,
+    pub bridge_binary_exists: bool,
+    pub manifest_path: String,
+    pub manifest_exists: bool,
+    pub extension_id: String,
+    pub registered_browsers: Vec<BrowserRegistryStatus>,
+    pub last_ping_at_ms: Option<u64>,
+    pub recent_handoffs: Vec<RecordedHandoff>,
+}
+
+#[derive(Default)]
+pub struct BridgeRuntimeState {
+    pub ipc_port: Option<u16>,
+    pub last_ping_at_ms: Option<u64>,
+    pub recent_handoffs: VecDeque<RecordedHandoff>,
+}
+
+fn now_epoch_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
 /// Application state shared across Tauri commands.
 pub struct AppState {
     pub queue: QueueManager,
     pub minimize_to_tray: Arc<AtomicBool>,
+    pub data_dir: PathBuf,
+    pub bridge_state: Arc<Mutex<BridgeRuntimeState>>,
 }
 
 /// Response wrapper for Tauri commands.
@@ -307,6 +357,104 @@ async fn open_download_folder(
     Ok(CommandResponse::ok(()))
 }
 
+#[cfg(windows)]
+fn inspect_browser_registrations(manifest_path: &Path) -> Vec<BrowserRegistryStatus> {
+    use winreg::RegKey;
+    use winreg::enums::HKEY_CURRENT_USER;
+
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    let browsers = [
+        (
+            "Google Chrome",
+            r"Software\Google\Chrome\NativeMessagingHosts",
+        ),
+        (
+            "Microsoft Edge",
+            r"Software\Microsoft\Edge\NativeMessagingHosts",
+        ),
+        ("Chromium", r"Software\Chromium\NativeMessagingHosts"),
+        (
+            "Brave",
+            r"Software\BraveSoftware\Brave-Browser\NativeMessagingHosts",
+        ),
+    ];
+    let expected = manifest_path.to_string_lossy();
+
+    browsers
+        .into_iter()
+        .map(|(browser, base)| {
+            let subkey = format!(r"{base}\{NATIVE_HOST_NAME}");
+            match hkcu.open_subkey(&subkey) {
+                Ok(key) => {
+                    let val: String = key.get_value("").unwrap_or_default();
+                    let points = !val.is_empty() && val.eq_ignore_ascii_case(&expected);
+                    BrowserRegistryStatus {
+                        browser: browser.to_string(),
+                        registry_key: format!(r"HKCU\{subkey}"),
+                        registered: true,
+                        points_to_manifest: points,
+                    }
+                }
+                Err(_) => BrowserRegistryStatus {
+                    browser: browser.to_string(),
+                    registry_key: format!(r"HKCU\{subkey}"),
+                    registered: false,
+                    points_to_manifest: false,
+                },
+            }
+        })
+        .collect()
+}
+
+#[cfg(not(windows))]
+fn inspect_browser_registrations(_manifest_path: &Path) -> Vec<BrowserRegistryStatus> {
+    Vec::new()
+}
+
+#[tauri::command]
+async fn get_browser_bridge_status(
+    state: State<'_, AppState>,
+) -> Result<CommandResponse<BrowserBridgeStatus>, String> {
+    let bridge_exe = find_bridge_executable();
+    let manifest_path = state.data_dir.join(format!("{NATIVE_HOST_NAME}.json"));
+    let registered_browsers = inspect_browser_registrations(&manifest_path);
+
+    let (ipc_port, last_ping_at_ms, recent_handoffs) = {
+        let guard = state
+            .bridge_state
+            .lock()
+            .map_err(|_| "Bridge runtime lock poisoned".to_string())?;
+        (
+            guard.ipc_port,
+            guard.last_ping_at_ms,
+            guard.recent_handoffs.iter().cloned().collect(),
+        )
+    };
+
+    Ok(CommandResponse::ok(BrowserBridgeStatus {
+        ipc_listening: ipc_port.is_some(),
+        ipc_port,
+        bridge_binary_path: bridge_exe
+            .as_ref()
+            .map(|p| p.to_string_lossy().into_owned()),
+        bridge_binary_exists: bridge_exe.is_some(),
+        manifest_path: manifest_path.to_string_lossy().into_owned(),
+        manifest_exists: manifest_path.is_file(),
+        extension_id: DEFAULT_EXTENSION_ID.to_string(),
+        registered_browsers,
+        last_ping_at_ms,
+        recent_handoffs,
+    }))
+}
+
+#[tauri::command]
+async fn reregister_browser_bridge(
+    state: State<'_, AppState>,
+) -> Result<CommandResponse<BrowserBridgeStatus>, String> {
+    auto_register_native_messaging_host(&state.data_dir);
+    get_browser_bridge_status(state).await
+}
+
 fn spawn_event_forwarder(app: AppHandle, mut rx: mpsc::Receiver<RdxEvent>) {
     tauri::async_runtime::spawn(async move {
         while let Some(event) = rx.recv().await {
@@ -318,7 +466,12 @@ fn spawn_event_forwarder(app: AppHandle, mut rx: mpsc::Receiver<RdxEvent>) {
     });
 }
 
-fn spawn_browser_ipc_server(app: AppHandle, queue: QueueManager, data_dir: std::path::PathBuf) {
+fn spawn_browser_ipc_server(
+    app: AppHandle,
+    queue: QueueManager,
+    data_dir: std::path::PathBuf,
+    bridge_state: Arc<Mutex<BridgeRuntimeState>>,
+) {
     tauri::async_runtime::spawn(async move {
         let listener = match TcpListener::bind("127.0.0.1:0").await {
             Ok(l) => l,
@@ -334,6 +487,10 @@ fn spawn_browser_ipc_server(app: AppHandle, queue: QueueManager, data_dir: std::
                 return;
             }
         };
+
+        if let Ok(mut guard) = bridge_state.lock() {
+            guard.ipc_port = Some(port);
+        }
 
         let token = generate_session_token();
         let endpoint = IpcEndpointInfo {
@@ -360,6 +517,7 @@ fn spawn_browser_ipc_server(app: AppHandle, queue: QueueManager, data_dir: std::
             let app_c = app.clone();
             let queue_c = queue.clone();
             let token_c = token.clone();
+            let bridge_state_c = bridge_state.clone();
             tokio::spawn(async move {
                 let (reader, mut writer) = stream.into_split();
                 let mut buf_reader = BufReader::new(reader);
@@ -373,11 +531,16 @@ fn spawn_browser_ipc_server(app: AppHandle, queue: QueueManager, data_dir: std::
 
                 let resp = match serde_json::from_str::<IpcRequest>(line.trim()) {
                     Ok(req) if tokens_equal(&req.token, &token_c) => match req.command {
-                        IpcCommand::Ping => IpcResponse {
-                            ok: true,
-                            auto_started: false,
-                            error: None,
-                        },
+                        IpcCommand::Ping => {
+                            if let Ok(mut guard) = bridge_state_c.lock() {
+                                guard.last_ping_at_ms = Some(now_epoch_ms());
+                            }
+                            IpcResponse {
+                                ok: true,
+                                auto_started: false,
+                                error: None,
+                            }
+                        }
                         IpcCommand::Handoff(handoff) => {
                             let cfg = queue_c.get_config().await;
                             let is_trusted = cfg.auto_start_trusted_handoffs
@@ -386,6 +549,23 @@ fn spawn_browser_ipc_server(app: AppHandle, queue: QueueManager, data_dir: std::
                                         .iter()
                                         .any(|t| t.eq_ignore_ascii_case(orig))
                                 });
+
+                            let push_history = |auto_started: bool, outcome: String| {
+                                if let Ok(mut guard) = bridge_state_c.lock() {
+                                    guard.last_ping_at_ms = Some(now_epoch_ms());
+                                    guard.recent_handoffs.push_front(RecordedHandoff {
+                                        url: handoff.url.clone(),
+                                        suggested_filename: handoff.suggested_filename.clone(),
+                                        origin: handoff.origin.clone(),
+                                        auto_started,
+                                        received_at_ms: now_epoch_ms(),
+                                        outcome,
+                                    });
+                                    while guard.recent_handoffs.len() > 25 {
+                                        guard.recent_handoffs.pop_back();
+                                    }
+                                }
+                            };
 
                             if is_trusted {
                                 let policy = match cfg.collision_policy {
@@ -405,6 +585,7 @@ fn spawn_browser_ipc_server(app: AppHandle, queue: QueueManager, data_dir: std::
                                     .await
                                 {
                                     Ok(_) => {
+                                        push_history(true, "auto_started".to_string());
                                         let ev = RdxEvent::BrowserHandoff {
                                             url: handoff.url,
                                             suggested_filename: handoff.suggested_filename,
@@ -418,13 +599,18 @@ fn spawn_browser_ipc_server(app: AppHandle, queue: QueueManager, data_dir: std::
                                             error: None,
                                         }
                                     }
-                                    Err(e) => IpcResponse {
-                                        ok: false,
-                                        auto_started: false,
-                                        error: Some(e.user_message()),
-                                    },
+                                    Err(e) => {
+                                        let msg = e.user_message();
+                                        push_history(false, format!("failed: {msg}"));
+                                        IpcResponse {
+                                            ok: false,
+                                            auto_started: false,
+                                            error: Some(msg),
+                                        }
+                                    }
                                 }
                             } else {
+                                push_history(false, "prompted".to_string());
                                 if let Some(win) = app_c.get_webview_window("main") {
                                     let _ = win.unminimize();
                                     let _ = win.show();
@@ -681,12 +867,20 @@ pub fn run() {
             tray_builder.build(app)?;
 
             let minimize_to_tray = Arc::new(AtomicBool::new(config.minimize_to_tray_on_close));
+            let bridge_state = Arc::new(Mutex::new(BridgeRuntimeState::default()));
 
             spawn_event_forwarder(app_handle.clone(), event_rx);
-            spawn_browser_ipc_server(app_handle.clone(), queue.clone(), data_dir_for_ipc);
+            spawn_browser_ipc_server(
+                app_handle.clone(),
+                queue.clone(),
+                data_dir_for_ipc.clone(),
+                bridge_state.clone(),
+            );
             app.manage(AppState {
                 queue,
                 minimize_to_tray,
+                data_dir: data_dir_for_ipc,
+                bridge_state,
             });
 
             if !launched_minimized {
@@ -721,6 +915,8 @@ pub fn run() {
             get_settings,
             update_settings,
             open_download_folder,
+            get_browser_bridge_status,
+            reregister_browser_bridge,
         ])
         .run(tauri::generate_context!())
         .expect("Failed to run RDX desktop application");

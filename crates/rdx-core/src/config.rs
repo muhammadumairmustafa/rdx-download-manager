@@ -60,7 +60,7 @@ impl Default for AppConfig {
             global_speed_limit: None,
             collision_policy: CollisionPolicy::Ask,
             clipboard_monitoring: false,
-            theme: ThemePreference::System,
+            theme: ThemePreference::Dark,
             notifications_enabled: true,
             trusted_origins: Vec::new(),
             auto_start_trusted_handoffs: true,
