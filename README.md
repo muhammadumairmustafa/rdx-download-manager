@@ -16,7 +16,7 @@ Get prebuilt releases from the **[GitHub Releases Page](https://github.com/muham
 |---|---|---|
 | **GitHub Releases** | **[All Releases](https://github.com/muhammadumairmustafa/rdx-download-manager/releases/)** | Browse release notes and all version assets |
 | **Windows Installer (`.exe`)** | **[Latest Releases Page](https://github.com/muhammadumairmustafa/rdx-download-manager/releases/latest)** | Includes `rdx-desktop.exe` + bundled `rdx-browser-bridge.exe` sidecar (`RDX_0.1.0_x64-setup.exe`) |
-| **Browser Extension (`.zip`)** | **[Download `rdx-extension.zip`](https://github.com/muhammadumairmustafa/rdx-download-manager/releases/latest/download/rdx-extension.zip)** | Chromium MV3 extension for Chrome, Edge, and Brave |
+| **Browser Extension (`.zip`)** | **[Download `rdx-extension.zip`](https://github.com/muhammadumairmustafa/rdx-download-manager/blob/main/rdx-extension.zip)** | Chromium MV3 extension for Chrome, Edge, and Brave |
 
 ### 1-Minute Setup
 
