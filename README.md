@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="apps/desktop/src-tauri/icons/128x128@2x.png" alt="Project Logo" width="150" />
+</p>
+
 # RDX — Rust Download Manager
 
 **An Internet Download Manager built in Rust — designed around correctness, crash-safe resume, and a calm desktop UI.**
